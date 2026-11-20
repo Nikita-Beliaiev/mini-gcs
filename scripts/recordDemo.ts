@@ -106,6 +106,41 @@ async function markCameraPoint(page: Page): Promise<void> {
   await clickLocator(page, card.getByRole('button', { name: 'Save mark' }))
   await page.getByRole('img', { name: 'Contact 1: Vehicle (unknown)' }).waitFor()
   await delay(1200)
+  await clickLocator(page, card.getByRole('button', { name: 'Close' }))
+  await delay(400)
+}
+
+async function swapViews(page: Page): Promise<void> {
+  const camera = page.getByRole('region', { name: 'Camera', exact: true })
+  await clickLocator(page, camera.getByRole('button', { name: 'Look ahead' }))
+  await delay(400)
+  await clickLocator(page, camera.getByRole('button', { name: 'Zoom the camera out' }))
+  await delay(300)
+  await clickLocator(page, camera.getByRole('button', { name: 'Zoom the camera out' }))
+  await delay(600)
+  await clickLocator(page, camera.getByRole('button', { name: 'Swap the map and the camera' }))
+  await delay(1500)
+  const handle = await page.getByRole('slider', { name: 'Map window size' }).boundingBox()
+  if (!handle) {
+    throw new Error('The map window has no resize handle')
+  }
+  await moveTo(page, handle.x + handle.width / 2, handle.y + handle.height / 2)
+  await page.mouse.down()
+  await moveTo(page, handle.x - 160, handle.y + 90)
+  await page.mouse.up()
+  await delay(1500)
+  await clickLocator(page, page.getByRole('button', { name: 'Swap the map and the camera' }))
+  await delay(1000)
+}
+
+async function goOffline(page: Page): Promise<void> {
+  const offline = page.getByRole('region', { name: 'Offline map' })
+  await clickLocator(page, offline.getByRole('button', { name: 'Save the area for offline use' }))
+  await offline.getByText(/The area is saved/).waitFor({ timeout: 60_000 })
+  await delay(1000)
+  await page.context().setOffline(true)
+  await page.getByText('No network', { exact: true }).waitFor()
+  await delay(4000)
 }
 
 async function playScenario(page: Page): Promise<void> {
@@ -113,9 +148,9 @@ async function playScenario(page: Page): Promise<void> {
 
   await clickLocator(page, page.getByRole('button', { name: 'Draw route on map' }))
   await delay(500)
-  await clickMap(page, 20, -200)
-  await clickMap(page, 230, 110)
-  await clickMap(page, 40, 160)
+  await clickMap(page, -40, -190)
+  await clickMap(page, 60, 200)
+  await clickMap(page, 260, 170)
   await delay(600)
   await clickLocator(page, page.getByRole('button', { name: 'Done' }))
   await delay(400)
@@ -139,6 +174,7 @@ async function playScenario(page: Page): Promise<void> {
   await delay(1000)
 
   await markCameraPoint(page)
+  await swapViews(page)
 
   await clickLocator(page, page.getByRole('tab', { name: 'Simulator' }))
   await delay(600)
@@ -147,10 +183,15 @@ async function playScenario(page: Page): Promise<void> {
   await delay(1000)
   await clickLocator(page, page.getByRole('button', { name: /^Acknowledge: Link lost/ }))
   await delay(1200)
+
+  await goOffline(page)
 }
 
 const server = await preview({ preview: { port: PORT, strictPort: true, host: '127.0.0.1' } })
-const browser = await chromium.launch({ channel: 'chrome', args: ['--enable-unsafe-swiftshader'] })
+const browser = await chromium.launch({
+  channel: 'chrome',
+  args: ['--enable-unsafe-swiftshader', '--lang=en-US'],
+})
 
 try {
   const page = await browser.newPage({ viewport: VIEWPORT, locale: 'en-US' })
@@ -160,6 +201,7 @@ try {
     .getByRole('group', { name: 'Flight mode' })
     .getByText('AUTO')
     .waitFor({ timeout: 60_000 })
+  await page.waitForFunction(() => navigator.serviceWorker.controller !== null)
   await delay(4000)
 
   const stopRecording = startRecording(page)
