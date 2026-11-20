@@ -1,7 +1,7 @@
 {
   "name": "mini-gcs",
   "private": true,
-  "version": "0.1.0",
+  "version": "1.0.0",
   "description": "Mini ground control station: live map and telemetry dashboard for a simulated drone, built with React and TypeScript.",
   "author": "Mykyta Beliaiev",
   "license": "MIT",
